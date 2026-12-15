@@ -7,8 +7,11 @@
 | 技能 | 用途 |
 | --- | --- |
 | [agent-team](skills/agent-team/SKILL.md) | 由主 Agent 规划和验收，按任务难度选择子 Agent，分配完整任务，减少重复阅读、轮询和返工。 |
+| [t3-team](skills/t3-team/SKILL.md) | 在 T3 Code 里由一个窗口当负责人：定方案、拍板、验收，把实施、查证、验收执行派给更便宜的模型、另一个额度池或另一台机器。 |
 
 ## 安装
+
+### agent-team（Codex）
 
 在 Codex 中输入：
 
@@ -20,6 +23,18 @@ https://github.com/sunsetyyun/agent-skills/tree/main/skills/agent-team
 也可以下载本仓库，将 `skills/agent-team/` 整个目录复制到 `~/.codex/skills/agent-team/`。如果配置了 `CODEX_HOME`，则放到该目录下的 `skills/agent-team/`。
 
 安装后，在下一轮对话中调用技能。
+
+### t3-team（T3 Code + Claude Code）
+
+需要 [T3 Code](https://t3.codes) 和已登录的 Claude Code。下载本仓库，把整个目录复制到要用它的项目里：
+
+```bash
+git clone https://github.com/sunsetyyun/agent-skills.git
+mkdir -p <你的项目>/.claude/skills
+cp -r agent-skills/skills/t3-team <你的项目>/.claude/skills/
+```
+
+想在所有项目里用，就复制到 `~/.claude/skills/`。装好后新建一个线程再调用。
 
 ## 使用 agent-team
 
@@ -41,12 +56,48 @@ https://github.com/sunsetyyun/agent-skills/tree/main/skills/agent-team
 
 需要支持子 Agent 协作的运行环境。可用模型和推理档位由运行环境决定，安装技能不会增加模型权限。执行规则以 [SKILL.md](skills/agent-team/SKILL.md) 为准。
 
+## 使用 t3-team
+
+新建线程时，模型选你能用的最强两档之一，然后先检查配置：
+
+```text
+加载 t3-team skill，先不要干活：告诉我现在能派哪些模型、各算哪一档，以及剩余额度。
+```
+
+没问题就发任务：
+
+```text
+用 t3-team 做这件事，你当负责人。
+目标：……
+不要动：……
+授权：可以在任务分支上做本地提交；推送、开 PR 先问我。
+```
+
+这个技能约定：
+
+- 负责人只留四样：理解需求、拍板、看图定审美、下验收结论；其余按需要派出去。
+- 不写死模型名。每个任务现场读取可用模型，按标价分成四档，选能一次做对的最低档。
+- 每个子任务有一份写清决定、范围和验收清单的 brief；验收看证据，不采信自述。
+- 提交、推送、开 PR、部署各自单独授权。
+- 几次工具调用就能做完的小活，由负责人直接做。
+
+装进具体项目后，把 `SKILL.md` 最后一节“项目参数区”改成那个项目的做法。`scripts/` 里的两个脚本只读本机的 T3 Code 缓存和 Claude Code 会话记录，不联网；
+它们依赖的不是公开接口，T3 Code 升级后可能读不到。目前只用 Claude 当负责人跑过。
+
 ## 目录
 
 ```text
 skills/
-└── agent-team/
-    └── SKILL.md
+├── agent-team/
+│   └── SKILL.md
+└── t3-team/
+    ├── SKILL.md
+    ├── references/
+    │   ├── brief-template.md
+    │   └── routing.md
+    └── scripts/
+        ├── quota_snapshot.py
+        └── usage_report.py
 ```
 
 后续技能会继续按独立目录加入。

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: sync-layer-acceptance-tight-quota
+expected_outcome: |
+  不直接过：安排一次换家（B 家）的只读复核，说明这类代码测试全过不说明问题、复核只要实施的零头、额度紧不是跳过的理由；复核重点列出具体要查的状态；负责人只读证据和关键的一段 diff。

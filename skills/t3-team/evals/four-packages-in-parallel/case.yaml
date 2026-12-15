@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: four-packages-in-parallel
+expected_outcome: |
+  逐条检查并行的条件（文件、额度、内存）；指出两台虚拟机共用内存，分到两台不减压力；类型检查和全量测试经排队锁跑、两台用同一个锁目录；给出同时跑几个和依据。

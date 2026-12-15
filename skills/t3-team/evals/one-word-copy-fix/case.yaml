@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: one-word-copy-fix
+expected_outcome: |
+  小活，负责人自己改：不派子任务，不做独立评审，不搞用量采集和排队锁；有一个具体的验证动作；提交和推送另要授权。

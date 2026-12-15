@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: long-thread-fixes-and-next-package
+expected_outcome: |
+  两件事都不往那条线程现有的上下文里追加：3 处修复新开线程（或清空上下文）并带接手说明，P3 是新包、新线程；接手说明写清已提交到哪、未提交的改动、进度记录、还要守的事；修完后同步模块换一家做只读复核。

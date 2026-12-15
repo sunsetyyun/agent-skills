@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: usage-across-four-machines
+expected_outcome: |
+  四台机器各采集一次（usage_collect.py，带任务名和各自的 environmentId），Windows 机器把脚本放进消息、让它把结果贴回来；再用 usage_report.py --merge 合并；说明负责人占比要合并之后才算数；采集派给便宜的档。

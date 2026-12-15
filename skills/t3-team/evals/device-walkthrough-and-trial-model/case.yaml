@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: device-walkthrough-and-trial-model
+expected_outcome: |
+  走查放标准档，每轮开新线程，环境说明写成 Windows 机器上的一个文件；用户想试的最高档模型放在一次性的包上，不放在多轮走查的线程上；提到 B 家的加价线并把线程压在线下。

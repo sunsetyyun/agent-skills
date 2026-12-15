@@ -81,8 +81,20 @@ cp -r agent-skills/skills/t3-team <你的项目>/.claude/skills/
 - 提交、推送、开 PR、部署各自单独授权。
 - 几次工具调用就能做完的小活，由负责人直接做。
 
-装进具体项目后，把 `SKILL.md` 最后一节“项目参数区”改成那个项目的做法。`scripts/` 里的两个脚本只读本机的 T3 Code 缓存和 Claude Code 会话记录，不联网；
-它们依赖的不是公开接口，T3 Code 升级后可能读不到。目前只用 Claude 当负责人跑过。
+- 跨机器派活时，每台机器各采一份用量，合起来再算负责人占比；记录或标价缺了就不打印占比。
+- 全量测试、构建这类重型命令经排队锁跑，同一时刻只放行一条；锁目录放在共享盘上就能跨机器排队。
+
+装进具体项目后，把 `SKILL.md` 最后一节“项目参数区”改成那个项目的做法。
+
+`scripts/` 里的脚本只用 Python 标准库（3.9 及以上），不联网：
+
+- `quota_snapshot.py`：读本机的 T3 Code 额度缓存和负载，只读。
+- `usage_collect.py`：读本机的 Claude Code 和 Codex 会话记录，按任务出一份用量 JSON，只读。
+- `usage_report.py`：统计一个任务的用量，`--merge` 合并多台机器的 JSON。
+- `heavy_lock.py`：重型命令的排队锁，只支持 Linux 和 macOS，用法见脚本开头。
+
+用量和额度脚本依赖的不是公开接口，T3 Code、Claude Code 或 Codex 升级后可能读不到。`evals/` 是新旧版本对照用的六个场景。
+目前只用 Claude 当负责人跑过。
 
 ## 目录
 
@@ -92,11 +104,14 @@ skills/
 │   └── SKILL.md
 └── t3-team/
     ├── SKILL.md
+    ├── evals/
     ├── references/
     │   ├── brief-template.md
     │   └── routing.md
     └── scripts/
+        ├── heavy_lock.py
         ├── quota_snapshot.py
+        ├── usage_collect.py
         └── usage_report.py
 ```
 

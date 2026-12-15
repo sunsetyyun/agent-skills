@@ -7,7 +7,7 @@
 
 用法：
   python3 quota_snapshot.py                    # 额度窗口
-  python3 quota_snapshot.py --prices           # 另加当前模型的标价表
+  python3 quota_snapshot.py --prices           # 另加当前模型的标价表（单次输入过线整次加价的模型，行尾标出那一档）
   python3 quota_snapshot.py --prices --models <模型 id>,<模型 id>
   python3 quota_snapshot.py --save  <文件>     # 任务开始时存一份
   python3 quota_snapshot.py --since <文件>     # 任务结束时对比，得到本任务期间的账户级增量
@@ -31,6 +31,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import re
 import socket
 import sys
 import time
@@ -38,9 +40,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-def load(path: Path):
+def load(path: Path, encoding="utf-8"):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding=encoding))
     except (OSError, ValueError):
         return None
 
@@ -156,8 +158,28 @@ def collect(t3_home: Path, now: datetime) -> dict:
     }
 
 
+def long_context_tiers(entry: dict) -> str:
+    """单次输入过线就整次加价的档：键正好以 _tokens 结尾的才算（_batches、_priority 之类是别的计费方式）。"""
+    lines = sorted(int(m.group(1)) for m in (re.fullmatch(r"input_cost_per_token_above_(\d+)k_tokens", key) for key in entry) if m)
+    out = ""
+    for line in lines:
+        cost_in = entry.get(f"input_cost_per_token_above_{line}k_tokens")
+        cost_out = entry.get(f"output_cost_per_token_above_{line}k_tokens")
+        if not _price_number(cost_in):
+            continue
+        if not _price_number(cost_out):
+            base = entry.get("output_cost_per_token")
+            cost_out = base if _price_number(base) else 0
+        out += f"  单次输入过 {line}K：${round(cost_in * 1e6, 4):g} / ${round(cost_out * 1e6, 4):g}（整次调用按这一档）"
+    return out
+
+
+def _price_number(value):
+    return type(value) in (int, float) and value >= 0 and (type(value) is int or math.isfinite(value))
+
+
 def price_rows(t3_home: Path, wanted: list[str], drivers: set) -> list[str]:
-    rates = load(t3_home / "userdata" / "usage-model-rates.json") or {}
+    rates = load(t3_home / "userdata" / "usage-model-rates.json", encoding="utf-8-sig") or {}
     table = rates.get("document") if isinstance(rates, dict) else None
     if not isinstance(table, dict):
         return ["  （读不到标价表 userdata/usage-model-rates.json）"]
@@ -171,12 +193,13 @@ def price_rows(t3_home: Path, wanted: list[str], drivers: set) -> list[str]:
     rows = []
     for model in wanted:
         entry = table.get(model)
-        if not isinstance(entry, dict) or entry.get("input_cost_per_token") is None:
-            rows.append(f"  {model:<28} （标价表里没有这一项）")
+        if not isinstance(entry, dict) or not all(_price_number(entry.get(f"{side}_cost_per_token"))
+                                                  for side in ("input", "output")):
+            rows.append(f"  {model:<28} （标价表里没有完整的基础价）")
             continue
         cost_in = entry["input_cost_per_token"] * 1e6
-        cost_out = (entry.get("output_cost_per_token") or 0) * 1e6
-        rows.append(f"  {model:<28} {cost_in:>6.2f} / {cost_out:>6.2f}")
+        cost_out = entry["output_cost_per_token"] * 1e6
+        rows.append(f"  {model:<28} {cost_in:>6.2f} / {cost_out:>6.2f}" + long_context_tiers(entry))
     return rows or ["  （没有可列的模型，用 --models 指定）"]
 
 
@@ -275,6 +298,10 @@ def delta_rows(before: dict, snap: dict) -> list[str]:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser(description="T3 Code 额度快照（只读）")
     parser.add_argument("--t3-home", default=str(Path.home() / ".t3"))
     parser.add_argument("--prices", action="store_true", help="另打印模型标价")
@@ -283,10 +310,6 @@ def main() -> int:
     parser.add_argument("--since", help="与之前 --save 的文件对比")
     parser.add_argument("--rates", default=str(Path.home() / ".config" / "t3-team" / "rates.json"), help="点数折美元的比率文件")
     args = parser.parse_args()
-
-    # Windows 控制台的默认编码打不出中文，统一按 UTF-8 输出。
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     t3_home = Path(args.t3_home).expanduser()
     snap = collect(t3_home, datetime.now(timezone.utc))
